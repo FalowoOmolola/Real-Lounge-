@@ -2,14 +2,23 @@ require("./load-env");
 
 const fs = require("node:fs");
 const path = require("node:path");
-const { applicationDefault, getApps, initializeApp } = require("firebase-admin/app");
+const { applicationDefault, cert, getApps, initializeApp } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
 const { getAuth } = require("firebase-admin/auth");
 
 const appName = "real-obafunso-lounge";
 
 function getFirebaseApp() {
-  const projectId = process.env.FIREBASE_PROJECT_ID;
+  let serviceAccount;
+  if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON) {
+    try {
+      serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON);
+    } catch {
+      throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON must contain valid service-account JSON.");
+    }
+  }
+
+  const projectId = process.env.FIREBASE_PROJECT_ID || serviceAccount?.project_id;
   if (!projectId) {
     throw new Error("Set FIREBASE_PROJECT_ID in .env to connect to Cloud Firestore.");
   }
@@ -21,7 +30,7 @@ function getFirebaseApp() {
   let app = getApps().find((candidate) => candidate.name === appName);
   if (!app) {
     app = initializeApp({
-      credential: applicationDefault(),
+      credential: serviceAccount ? cert(serviceAccount) : applicationDefault(),
       projectId,
     }, appName);
   }

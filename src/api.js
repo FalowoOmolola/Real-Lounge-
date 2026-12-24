@@ -1,7 +1,9 @@
 import axios from "axios";
 import { auth } from "./firebase";
 
-const api = axios.create();
+const api = axios.create({
+  baseURL: process.env.NODE_ENV === "production" ? "/api" : "",
+});
 
 api.interceptors.request.use(async (config) => {
   const user = auth?.currentUser;

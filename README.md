@@ -15,6 +15,21 @@ React menu site with a Node.js API, Firebase Authentication for the admin dashbo
 
 The browser uses Firebase Authentication for the admin sign-in and sends Firebase ID tokens to the API. The API verifies the token and permits writes only for `FIREBASE_ADMIN_EMAIL`. The Admin SDK service-account credential stays on the server. Public menu reads remain available without admin sign-in.
 
+## Deploying to Vercel
+
+The project includes a Vercel serverless API at `/api/*`; the public menu reads Firestore through this function. In Vercel, open Project Settings → Environment Variables and add these values for Production (and Preview if needed):
+
+- `REACT_APP_FIREBASE_API_KEY`
+- `REACT_APP_FIREBASE_AUTH_DOMAIN`
+- `REACT_APP_FIREBASE_PROJECT_ID`
+- `REACT_APP_FIREBASE_APP_ID`
+- `REACT_APP_FIREBASE_ADMIN_EMAIL`
+- `FIREBASE_ADMIN_EMAIL`
+- `FIREBASE_PROJECT_ID`
+- `FIREBASE_SERVICE_ACCOUNT_JSON` (the full contents of the service-account JSON file; keep this server-only and never use a `REACT_APP_` prefix)
+
+Save the variables and redeploy so the React build receives its `REACT_APP_*` values. The service-account JSON is used only by the API function.
+
 ## API routes
 
 - `GET /products/menu` lists Firestore menu items.
