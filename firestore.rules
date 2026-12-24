@@ -2,8 +2,33 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if false;
+    function isLoungeAdmin() {
+      return request.auth != null
+        && request.auth.token.email == 'rachealomololafalowo@gmail.com';
+    }
+
+    function validMenuItem() {
+      return request.resource.data.keys().hasOnly(['name', 'price', 'category'])
+        && request.resource.data.keys().hasAll(['name', 'price', 'category'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.price is number
+        && request.resource.data.price >= 0
+        && request.resource.data.category in [
+          'alcoholic-beverages',
+          'beers',
+          'soft-drinks',
+          'bitters-spirits',
+          'hot-beverages',
+          'other'
+        ];
+    }
+
+    match /menuItems/{itemId} {
+      allow read: if true;
+      allow create, update: if isLoungeAdmin() && validMenuItem();
+      allow delete: if isLoungeAdmin();
     }
   }
 }

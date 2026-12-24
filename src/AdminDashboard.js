@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
-import api from "./api";
-import { adminEmail, auth, firebaseConfigured } from "./firebase";
+import { addDoc, collection, deleteDoc, doc, onSnapshot, updateDoc } from "firebase/firestore";
+import { adminEmail, auth, db, firebaseConfigured } from "./firebase";
 import { FaArrowLeft, FaBoxOpen, FaCoffee, FaEdit, FaLock, FaPlus, FaSearch, FaSignOutAlt, FaTrash } from "react-icons/fa";
 import { MdLocalBar } from "react-icons/md";
 import "./AdminDashboard.css";
@@ -24,13 +24,16 @@ const errorMessage = (error) => {
   if (error.code === "auth/operation-not-allowed") {
     return "Email/Password sign-in is not enabled. Turn it on in Firebase Console → Authentication → Sign-in method.";
   }
+  if (error.code === "permission-denied") {
+    return "Firestore blocked this request. Publish the rules from firestore.rules in Firebase Console -> Firestore Database -> Rules.";
+  }
   if (error.code?.startsWith("auth/")) return "Firebase sign-in failed. Check your Firebase Authentication setup and try again.";
   return "Something went wrong. Please try again.";
 };
 
 function AdminDashboard() {
   const [authReady, setAuthReady] = useState(false);
-  const configured = firebaseConfigured;
+  const configured = firebaseConfigured && Boolean(adminEmail);
   const [authenticated, setAuthenticated] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -44,7 +47,7 @@ function AdminDashboard() {
   const [pageError, setPageError] = useState("");
 
   useEffect(() => {
-    if (!firebaseConfigured || !auth) {
+    if (!configured || !auth) {
       setAuthReady(true);
       return undefined;
     }
@@ -58,20 +61,23 @@ function AdminDashboard() {
       }
       setAuthReady(true);
     });
-  }, []);
+  }, [configured]);
 
   useEffect(() => {
     if (!authenticated) return;
     setPageError("");
-    api.get("/products/menu")
-      .then(({ data }) => {
-        const items = Array.isArray(data.data) ? data.data : [];
+    if (!db) {
+      setPageError("Firestore is not configured. Check the Firebase web settings in Vercel.");
+      return undefined;
+    }
+
+    return onSnapshot(collection(db, "menuItems"), (snapshot) => {
+        const items = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
         setDrinks(items.filter((drink) => drink && typeof drink.name === "string").map((drink) => ({
           ...drink,
           price: Number(drink.price) || 0,
         })));
-      })
-      .catch((error) => setPageError(errorMessage(error)));
+      }, (error) => setPageError(errorMessage(error)));
   }, [authenticated]);
 
   const filteredDrinks = useMemo(() => {
@@ -119,12 +125,10 @@ function AdminDashboard() {
     const product = { ...form, name: form.name.trim(), price: Number(form.price) };
     try {
       if (editingId) {
-        const { data } = await api.put(`/products/menu/${encodeURIComponent(editingId)}`, product);
-        setDrinks((current) => current.map((drink) => drink.id === editingId ? data.data : drink));
+        await updateDoc(doc(db, "menuItems", editingId), product);
         setNotice(`${product.name} updated.`);
       } else {
-        const { data } = await api.post("/products/menu", product);
-        setDrinks((current) => [...current, data.data]);
+        await addDoc(collection(db, "menuItems"), product);
         setNotice(`${product.name} added to the public menu.`);
       }
       cancelEdit();
@@ -139,8 +143,7 @@ function AdminDashboard() {
     if (!window.confirm(`Remove ${drink.name} from the public menu?`)) return;
     setPageError("");
     try {
-      await api.delete(`/products/menu/${encodeURIComponent(drink.id)}`);
-      setDrinks((current) => current.filter((item) => item.id !== drink.id));
+      await deleteDoc(doc(db, "menuItems", drink.id));
       setNotice(`${drink.name} removed from the public menu.`);
       if (editingId === drink.id) cancelEdit();
     } catch (error) {

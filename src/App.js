@@ -4,7 +4,8 @@ import { BsCupHot } from "react-icons/bs";
 import { FaCoffee, FaGlassWhiskey } from "react-icons/fa";
 import { IoWaterOutline } from "react-icons/io5";
 import { CiSearch } from "react-icons/ci";
-import api from "./api";
+import { collection, onSnapshot } from "firebase/firestore";
+import { db, firebaseConfigured } from "./firebase";
 import { MdLocalBar } from "react-icons/md";
 import { TbGlass, TbGlassFull } from "react-icons/tb";
 import AdminDashboard from "./AdminDashboard";
@@ -24,33 +25,25 @@ function PublicMenu() {
   const [menuLoading, setMenuLoading] = useState(true)
 
   useEffect(() => {
-    let isMounted = true
-    const loadMenu = () => api.get("/products/menu")
-      .then(res => {
-        if (isMounted) {
-          const items = Array.isArray(res.data.data) ? res.data.data : [];
-          setDrinks(items.filter((item) => item && typeof item.name === "string").map((item) => ({
-            ...item,
-            price: Number(item.price) || 0,
-          })))
-          setMenuError(false)
-        }
-      })
-      .catch(error => {
-        console.error("Unable to load menu", error)
-        if (isMounted) setMenuError(true)
-      })
-      .finally(() => {
-        if (isMounted) setMenuLoading(false)
-      })
-    loadMenu()
-    const refreshTimer = window.setInterval(loadMenu, 10000)
-    window.addEventListener("focus", loadMenu)
-    return () => {
-      isMounted = false
-      window.clearInterval(refreshTimer)
-      window.removeEventListener("focus", loadMenu)
+    if (!firebaseConfigured || !db) {
+      setMenuError(true);
+      setMenuLoading(false);
+      return undefined;
     }
+
+    return onSnapshot(collection(db, "menuItems"), (snapshot) => {
+      const items = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
+      setDrinks(items.filter((item) => typeof item.name === "string").map((item) => ({
+        ...item,
+        price: Number(item.price) || 0,
+      })));
+      setMenuError(false);
+      setMenuLoading(false);
+    }, (error) => {
+      console.error("Unable to load menu from Firestore", error);
+      setMenuError(true);
+      setMenuLoading(false);
+    });
   }, [])
 
   const [selectedCategory, setSelectedCategory] = useState("all");

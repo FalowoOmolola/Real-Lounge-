@@ -1,5 +1,6 @@
 import { getApps, initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
+import { getFirestore } from "firebase/firestore";
 
 const firebaseConfig = {
   apiKey: process.env.REACT_APP_FIREBASE_API_KEY,
@@ -9,10 +10,11 @@ const firebaseConfig = {
 };
 
 export const adminEmail = (process.env.REACT_APP_FIREBASE_ADMIN_EMAIL || "").trim().toLowerCase();
-export const firebaseConfigured = Object.values(firebaseConfig).every(Boolean) && Boolean(adminEmail);
+export const firebaseConfigured = Object.values(firebaseConfig).every(Boolean);
 
 const firebaseApp = firebaseConfigured
   ? (getApps()[0] || initializeApp(firebaseConfig))
   : null;
 
 export const auth = firebaseApp ? getAuth(firebaseApp) : null;
+export const db = firebaseApp ? getFirestore(firebaseApp) : null;
