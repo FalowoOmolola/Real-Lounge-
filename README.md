@@ -2,6 +2,8 @@
 
 React menu site with a small Node.js API and a password-protected admin dashboard. Menu items are stored in `server/data/menu.json`.
 
+The React startup code is in `src/main.js`. `src/index.js` is the small entry shim required by Create React App.
+
 ## Run locally
 
 1. Copy `.env.example` to `.env` and replace the sample `ADMIN_PASSWORD` with a private password.
