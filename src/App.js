@@ -9,6 +9,15 @@ import { MdLocalBar } from "react-icons/md";
 import { TbGlass, TbGlassFull } from "react-icons/tb";
 import AdminDashboard from "./AdminDashboard";
 
+const menuCategoryIds = new Set([
+  "alcoholic-beverages",
+  "beers",
+  "soft-drinks",
+  "bitters-spirits",
+  "hot-beverages",
+  "other",
+]);
+
 function PublicMenu() {
   const [drinks, setDrinks] = useState([])
   const [menuError, setMenuError] = useState(false)
@@ -56,98 +65,7 @@ function PublicMenu() {
     ));
 
   const categorizeItem = (item) => {
-    const knownCategories = [
-      "alcoholic-beverages",
-      "beers",
-      "soft-drinks",
-      "bitters-spirits",
-      "hot-beverages",
-      "other",
-    ];
-    if (knownCategories.includes(item.category)) return item.category;
-
-    const name = item.name.toLowerCase();
-    // const description = item.description.toLowerCase();
-
-    // Alcoholic beverages
-    if (
-      name.includes("whisky") ||
-      name.includes("whiskey") ||
-      name.includes("vodka") ||
-      name.includes("gin") ||
-      name.includes("rum") ||
-      name.includes("tequila") ||
-      name.includes("brandy") ||
-      name.includes("cognac") ||
-      name.includes("martel") ||
-      name.includes("glenfiddich") ||
-      name.includes("bacardi") ||
-      name.includes("gordons") ||
-      name.includes("campari") ||
-      name.includes("carlo rossi") ||
-      name.includes("coloman") ||
-      name.includes("casamegos") ||
-      name.includes("barleys") ||
-      name.includes("smirnoff") ||
-      name.includes("john bannermans") ||
-      name.includes("climax") ||
-      name.includes("double black")
-    ) {
-      return "alcoholic-beverages";
-    }
-
-    // Beers
-    if (
-      name.includes("heineken") ||
-      name.includes("guinness") ||
-      name.includes("trophy") ||
-      name.includes("goldberg") ||
-      name.includes("castle lite") ||
-      name.includes("budweiser") ||
-      name.includes("tiger") ||
-      name.includes("desperado") ||
-      name.includes("stout")
-    ) {
-      return "beers";
-    }
-
-    // Soft drinks and non-alcoholic
-    if (
-      name.includes("coke") ||
-      name.includes("cola") ||
-      name.includes("water") ||
-      name.includes("chivita") ||
-      name.includes("fayrous") ||
-      name.includes("monster") ||
-      name.includes("yoghurt") ||
-      name.includes("tunik")
-    ) {
-      return "soft-drinks";
-    }
-
-    // Bitters and spirits
-    if (
-      name.includes("bitters") ||
-      name.includes("ace") ||
-      name.includes("plastic origin") ||
-      name.includes("black bullet") ||
-      name.includes("four cousin") ||
-      name.includes("andre rose")
-    ) {
-      return "bitters-spirits";
-    }
-
-    // Coffee and hot beverages
-    if (
-      name.includes("cappuccino") ||
-      name.includes("coffee") ||
-      name.includes("tea")
-    ) {
-      return "hot-beverages";
-    }
-
-    // Default category
-    return "other";
+    return menuCategoryIds.has(item.category) ? item.category : "other";
   };
 
 

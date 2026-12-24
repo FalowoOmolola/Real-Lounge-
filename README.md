@@ -1,29 +1,28 @@
 # Real Obafunso Lounge
 
-React menu site with a small Node.js API and a password-protected admin dashboard. Menu items are stored in `server/data/menu.json`.
+React menu site with a Node.js API, Firebase Authentication for the admin dashboard, and Cloud Firestore menu storage in collection `menuItems`.
 
-## Run locally
+## Firebase setup
 
-1. Copy `.env.example` to `.env` and replace the sample `ADMIN_PASSWORD` with a private password.
-2. Run `npm start`.
-3. Open the public menu at `http://localhost:3000` or the dashboard at `http://localhost:3000/admin`.
+1. In the Firebase project `real-lounge`, create a Cloud Firestore database.
+2. Enable Email/Password under Firebase Authentication and add the admin user matching `FIREBASE_ADMIN_EMAIL` in Authentication → Users. The app has no public sign-up form.
+3. Register a Firebase web app and copy its API key, auth domain, and app ID from Project settings → Your apps.
+4. Create a service account key for the server and save it locally as `server/firebase-service-account.json`. Never commit or share this file.
+5. Copy `.env.example` to `.env`, then put your web app config values in the `REACT_APP_FIREBASE_*` entries. Set `GOOGLE_APPLICATION_CREDENTIALS=server/firebase-service-account.json`.
+6. Set the Firestore Rules to the deny-all rules in `firestore.rules`. The server's Admin SDK bypasses client rules; browser access should stay denied.
+7. Run `npm run migrate:menu` to copy starter items from `server/data/menu.json` into Firestore. Existing documents are skipped, so rerunning the migration won’t overwrite menu edits.
+8. Run `npm start`. Open the public menu at `http://localhost:3000` and admin dashboard at `http://localhost:3000/admin`.
 
-The API runs at `http://localhost:4000`. Its root and `/health` routes report status. The public menu API is `GET /products/menu`.
-
-## Admin dashboard
-
-The dashboard supports searching, adding, editing, and deleting menu products. Writes require an admin login; menu reads remain public. Changes are saved to `server/data/menu.json` and the public menu refreshes automatically within 10 seconds or when its tab regains focus.
-
-The starter menu contains example prices. Replace them with the lounge's actual prices before publishing.
+The browser uses Firebase Authentication for the admin sign-in and sends Firebase ID tokens to the API. The API verifies the token and permits writes only for `FIREBASE_ADMIN_EMAIL`. The Admin SDK service-account credential stays on the server. Public menu reads remain available without admin sign-in.
 
 ## API routes
 
-- `GET /products/menu` lists products.
-- `POST /products/menu` adds a product with `name`, `price`, and optional `category` (admin login required).
-- `PUT /products/menu/:id` updates a product (admin login required).
-- `DELETE /products/menu/:id` removes a product (admin login required).
+- `GET /products/menu` lists Firestore menu items.
+- `POST /products/menu` adds a product with `name`, `price`, and optional `category` (Firebase admin sign-in required).
+- `PUT /products/menu/:id` updates a product (Firebase admin sign-in required).
+- `DELETE /products/menu/:id` removes a product (Firebase admin sign-in required).
 - `GET /health` checks API status.
 
 Valid category IDs: `alcoholic-beverages`, `beers`, `soft-drinks`, `bitters-spirits`, `hot-beverages`, and `other`.
 
-`.env` is local configuration and is ignored by Git. The API is local to this project and is not hosted publicly.
+`.env` and `server/firebase-service-account*.json` are ignored by Git. Menu reads refresh automatically within 10 seconds or when the public menu tab regains focus.

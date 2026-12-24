@@ -4,6 +4,8 @@
   "private": true,
   "dependencies": {
     "axios": "^1.10.0",
+    "firebase": "^13.5.1",
+    "firebase-admin": "^14.7.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-icons": "^5.5.0",
@@ -13,6 +15,7 @@
     "start": "node server/dev.js",
     "start:web": "react-scripts start",
     "server": "node server/index.js",
+    "migrate:menu": "node server/migrate-menu.js",
     "build": "react-scripts build",
     "test": "react-scripts test",
     "eject": "react-scripts eject"

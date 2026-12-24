@@ -2,12 +2,19 @@ require("./load-env");
 const http = require("node:http");
 const fs = require("node:fs/promises");
 const path = require("node:path");
-const crypto = require("node:crypto");
-const { randomUUID } = crypto;
+const { randomUUID } = require("node:crypto");
+const { getFirebaseAuth, getMenuCollection, readMenu } = require("./firestore");
 
 const port = Number(process.env.PORT || 4000);
-const dataFile = path.join(__dirname, "data", "menu.json");
 const buildDirectory = path.join(__dirname, "..", "build");
+const menuCategories = new Set([
+  "alcoholic-beverages",
+  "beers",
+  "soft-drinks",
+  "bitters-spirits",
+  "hot-beverages",
+  "other",
+]);
 const contentTypes = {
   ".css": "text/css; charset=utf-8",
   ".html": "text/html; charset=utf-8",
@@ -17,60 +24,33 @@ const contentTypes = {
   ".png": "image/png",
   ".svg": "image/svg+xml",
 };
-const adminPassword = process.env.ADMIN_PASSWORD;
-const sessions = new Map();
-const sessionDurationMs = 12 * 60 * 60 * 1000;
-
-function cookieValue(request, name) {
-  const cookies = request.headers.cookie || "";
-  const match = cookies.split(";").map((cookie) => cookie.trim()).find((cookie) => cookie.startsWith(`${name}=`));
-  return match ? decodeURIComponent(match.slice(name.length + 1)) : "";
-}
-
-function isAdmin(request) {
-  const token = cookieValue(request, "lounge_admin");
-  const expiresAt = sessions.get(token);
-  if (!expiresAt) return false;
-  if (expiresAt <= Date.now()) {
-    sessions.delete(token);
+async function requireAdmin(request, response) {
+  const adminEmail = process.env.FIREBASE_ADMIN_EMAIL?.trim().toLowerCase();
+  if (!adminEmail) {
+    send(response, 503, { error: "Set FIREBASE_ADMIN_EMAIL in .env to enable admin access." });
     return false;
   }
-  return true;
-}
-
-function passwordsMatch(candidate) {
-  const expectedHash = crypto.createHash("sha256").update(adminPassword || "").digest();
-  const candidateHash = crypto.createHash("sha256").update(candidate).digest();
-  return crypto.timingSafeEqual(expectedHash, candidateHash);
-}
-
-function requireAdmin(request, response) {
-  if (!isAdmin(request)) {
-    send(response, 401, { error: "Admin login required" });
+  const authorization = request.headers.authorization || "";
+  const tokenMatch = authorization.match(/^Bearer\s+(.+)$/i);
+  if (!tokenMatch) {
+    send(response, 401, { error: "Firebase sign-in required." });
     return false;
   }
-  return true;
-}
-
-async function readMenu() {
   try {
-    const content = await fs.readFile(dataFile, "utf8");
-    const menu = JSON.parse(content);
-    if (!Array.isArray(menu)) throw new Error("Menu data must be an array");
-    return menu;
+    const token = await getFirebaseAuth().verifyIdToken(tokenMatch[1], true);
+    if (token.email?.trim().toLowerCase() !== adminEmail) {
+      send(response, 403, { error: "This Firebase account is not allowed to manage the menu." });
+      return false;
+    }
+    return true;
   } catch (error) {
-    if (error.code !== "ENOENT") throw error;
-    await fs.mkdir(path.dirname(dataFile), { recursive: true });
-    await fs.writeFile(dataFile, "[]\n", "utf8");
-    return [];
+    if (error.message.includes("service-account file not found") || error.message.includes("FIREBASE_PROJECT_ID")) {
+      send(response, 503, { error: error.message });
+      return false;
+    }
+    send(response, 401, { error: "Your Firebase sign-in expired. Sign in again." });
+    return false;
   }
-}
-
-async function writeMenu(menu) {
-  await fs.mkdir(path.dirname(dataFile), { recursive: true });
-  const temporaryFile = `${dataFile}.tmp`;
-  await fs.writeFile(temporaryFile, `${JSON.stringify(menu, null, 2)}\n`, "utf8");
-  await fs.rename(temporaryFile, dataFile);
 }
 
 function send(response, status, payload) {
@@ -78,7 +58,7 @@ function send(response, status, payload) {
     "Content-Type": "application/json; charset=utf-8",
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
   });
   response.end(JSON.stringify(payload));
 }
@@ -109,6 +89,7 @@ function validateProduct(product) {
   if (typeof product.name !== "string" || !product.name.trim()) return "Name is required";
   if (product.price === undefined || product.price === null || product.price === "") return "Price is required";
   if (!Number.isFinite(Number(product.price)) || Number(product.price) < 0) return "Price must be a non-negative number";
+  if (product.category !== undefined && !menuCategories.has(product.category)) return "Category is not supported";
   return null;
 }
 
@@ -158,61 +139,46 @@ const server = http.createServer(async (request, response) => {
     if (url.pathname === "/health" && request.method === "GET") {
       return send(response, 200, { status: "ok" });
     }
-    if (url.pathname === "/api/admin/session" && request.method === "GET") {
-      return send(response, 200, { configured: Boolean(adminPassword), authenticated: isAdmin(request) });
-    }
-    if (url.pathname === "/api/admin/login" && request.method === "POST") {
-      if (!adminPassword) return send(response, 503, { error: "Admin password is not configured. Add ADMIN_PASSWORD to .env and restart the server." });
-      const { password } = await readBody(request);
-      if (typeof password !== "string" || !passwordsMatch(password)) return send(response, 401, { error: "That password is not correct." });
-      const token = crypto.randomBytes(32).toString("hex");
-      sessions.set(token, Date.now() + sessionDurationMs);
-      const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
-      response.setHeader("Set-Cookie", `lounge_admin=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${sessionDurationMs / 1000}${secure}`);
-      return send(response, 200, { authenticated: true });
-    }
-    if (url.pathname === "/api/admin/logout" && request.method === "POST") {
-      sessions.delete(cookieValue(request, "lounge_admin"));
-      response.setHeader("Set-Cookie", "lounge_admin=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0");
-      return send(response, 200, { authenticated: false });
-    }
     if (url.pathname === "/products/menu" && request.method === "GET") {
       return send(response, 200, { data: await readMenu() });
     }
     if (url.pathname === "/products/menu" && request.method === "POST") {
-      if (!requireAdmin(request, response)) return;
+      if (!await requireAdmin(request, response)) return;
       const product = await readBody(request);
       const issue = validateProduct(product);
       if (issue) return send(response, 400, { error: issue });
-      const menu = await readMenu();
-      const created = { ...product, id: product.id || randomUUID(), name: product.name.trim(), price: Number(product.price) };
-      menu.push(created);
-      await writeMenu(menu);
+      const id = randomUUID();
+      const created = { ...product, id, name: product.name.trim(), price: Number(product.price) };
+      await getMenuCollection().doc(id).set({ name: created.name, price: created.price, category: created.category || "other" });
       return send(response, 201, { data: created });
     }
     if (itemMatch && ["PUT", "DELETE"].includes(request.method)) {
-      if (!requireAdmin(request, response)) return;
+      if (!await requireAdmin(request, response)) return;
       const id = decodeURIComponent(itemMatch[1]);
-      const menu = await readMenu();
-      const index = menu.findIndex((item) => String(item.id) === id);
-      if (index < 0) return send(response, 404, { error: "Menu item not found" });
+      const productRef = getMenuCollection().doc(id);
+      const productSnapshot = await productRef.get();
+      if (!productSnapshot.exists) return send(response, 404, { error: "Menu item not found" });
       if (request.method === "DELETE") {
-        menu.splice(index, 1);
-        await writeMenu(menu);
+        await productRef.delete();
         return send(response, 200, { data: { id } });
       }
       const update = await readBody(request);
       const issue = validateProduct(update);
       if (issue) return send(response, 400, { error: issue });
-      menu[index] = { ...menu[index], ...update, id, name: update.name.trim(), price: Number(update.price) };
-      await writeMenu(menu);
-      return send(response, 200, { data: menu[index] });
+      const updated = { ...productSnapshot.data(), ...update, id, name: update.name.trim(), price: Number(update.price) };
+      await productRef.set({ name: updated.name, price: updated.price, category: updated.category || "other" });
+      return send(response, 200, { data: updated });
     }
     if (request.method === "GET" && await serveBuiltApp(request, response, url.pathname)) return;
     return send(response, 404, { error: "Route not found" });
   } catch (error) {
     console.error(error);
-    return send(response, error.message.includes("valid JSON") || error.message.includes("too large") ? 400 : 500, { error: error.message });
+    const status = error.message.includes("valid JSON") || error.message.includes("too large")
+      ? 400
+      : error.message.includes("service-account file not found") || error.message.includes("FIREBASE_PROJECT_ID")
+        ? 503
+        : 500;
+    return send(response, status, { error: error.message });
   }
 });
 

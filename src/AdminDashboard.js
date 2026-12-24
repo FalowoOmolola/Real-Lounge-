@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import axios from "axios";
+import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
+import api from "./api";
+import { adminEmail, auth, firebaseConfigured } from "./firebase";
 import { FaArrowLeft, FaBoxOpen, FaCoffee, FaEdit, FaLock, FaPlus, FaSearch, FaSignOutAlt, FaTrash } from "react-icons/fa";
 import { MdLocalBar } from "react-icons/md";
 import "./AdminDashboard.css";
@@ -14,12 +16,23 @@ const categories = [
 ];
 
 const emptyForm = { name: "", price: "", category: "other" };
-const errorMessage = (error) => error.response?.data?.error || "Something went wrong. Please try again.";
+const errorMessage = (error) => {
+  if (error.response?.data?.error) return error.response.data.error;
+  if (["auth/invalid-credential", "auth/user-not-found", "auth/wrong-password"].includes(error.code)) {
+    return "The Firebase admin account may not exist yet, or the password is incorrect. Create the account in Firebase Console → Authentication → Users, then try again.";
+  }
+  if (error.code === "auth/operation-not-allowed") {
+    return "Email/Password sign-in is not enabled. Turn it on in Firebase Console → Authentication → Sign-in method.";
+  }
+  if (error.code?.startsWith("auth/")) return "Firebase sign-in failed. Check your Firebase Authentication setup and try again.";
+  return "Something went wrong. Please try again.";
+};
 
 function AdminDashboard() {
   const [authReady, setAuthReady] = useState(false);
-  const [configured, setConfigured] = useState(true);
+  const configured = firebaseConfigured;
   const [authenticated, setAuthenticated] = useState(false);
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -31,19 +44,26 @@ function AdminDashboard() {
   const [pageError, setPageError] = useState("");
 
   useEffect(() => {
-    axios.get("/api/admin/session")
-      .then(({ data }) => {
-        setConfigured(data.configured);
-        setAuthenticated(data.authenticated);
-      })
-      .catch(() => setLoginError("Could not connect to the menu API. Make sure the server is running."))
-      .finally(() => setAuthReady(true));
+    if (!firebaseConfigured || !auth) {
+      setAuthReady(true);
+      return undefined;
+    }
+
+    return onAuthStateChanged(auth, (user) => {
+      const isAllowedAdmin = user?.email?.trim().toLowerCase() === adminEmail;
+      setAuthenticated(Boolean(isAllowedAdmin));
+      if (user && !isAllowedAdmin) {
+        setLoginError("This Firebase account is not allowed to manage the lounge menu.");
+        signOut(auth).catch(() => {});
+      }
+      setAuthReady(true);
+    });
   }, []);
 
   useEffect(() => {
     if (!authenticated) return;
     setPageError("");
-    axios.get("/products/menu")
+    api.get("/products/menu")
       .then(({ data }) => setDrinks(Array.isArray(data.data) ? data.data : []))
       .catch((error) => setPageError(errorMessage(error)));
   }, [authenticated]);
@@ -58,8 +78,7 @@ function AdminDashboard() {
     setBusy(true);
     setLoginError("");
     try {
-      await axios.post("/api/admin/login", { password });
-      setAuthenticated(true);
+      await signInWithEmailAndPassword(auth, email.trim(), password);
       setPassword("");
     } catch (error) {
       setLoginError(errorMessage(error));
@@ -69,7 +88,7 @@ function AdminDashboard() {
   }
 
   async function handleLogout() {
-    await axios.post("/api/admin/logout").catch(() => {});
+    await signOut(auth).catch(() => {});
     setAuthenticated(false);
     setDrinks([]);
   }
@@ -94,11 +113,11 @@ function AdminDashboard() {
     const product = { ...form, name: form.name.trim(), price: Number(form.price) };
     try {
       if (editingId) {
-        const { data } = await axios.put(`/products/menu/${encodeURIComponent(editingId)}`, product);
+        const { data } = await api.put(`/products/menu/${encodeURIComponent(editingId)}`, product);
         setDrinks((current) => current.map((drink) => drink.id === editingId ? data.data : drink));
         setNotice(`${product.name} updated.`);
       } else {
-        const { data } = await axios.post("/products/menu", product);
+        const { data } = await api.post("/products/menu", product);
         setDrinks((current) => [...current, data.data]);
         setNotice(`${product.name} added to the public menu.`);
       }
@@ -114,7 +133,7 @@ function AdminDashboard() {
     if (!window.confirm(`Remove ${drink.name} from the public menu?`)) return;
     setPageError("");
     try {
-      await axios.delete(`/products/menu/${encodeURIComponent(drink.id)}`);
+      await api.delete(`/products/menu/${encodeURIComponent(drink.id)}`);
       setDrinks((current) => current.filter((item) => item.id !== drink.id));
       setNotice(`${drink.name} removed from the public menu.`);
       if (editingId === drink.id) cancelEdit();
@@ -135,15 +154,17 @@ function AdminDashboard() {
           <div className="admin-brand-mark"><MdLocalBar /></div>
           <p className="admin-eyebrow">REAL OBAFUNSO LOUNGE</p>
           <h1>Menu administration</h1>
-          <p className="admin-muted">Sign in to manage the drinks on your public menu.</p>
+          <p className="admin-muted">Sign in to manage the drinks on your public menu. Create your admin account in Firebase Authentication first.</p>
           {!configured ? (
-            <div className="admin-alert" role="alert">Admin login is not configured yet. Add <code>ADMIN_PASSWORD</code> to your project’s <code>.env</code> file, then restart the server.</div>
+            <div className="admin-alert" role="alert">Firebase sign-in is not configured. Add the Firebase web app values and admin email to <code>.env</code>, then restart the app.</div>
           ) : (
             <form onSubmit={handleLogin} className="admin-login-form">
-              <label htmlFor="admin-password">Admin password</label>
+              <label htmlFor="admin-email">Admin email</label>
+              <input className="admin-auth-input" id="admin-email" type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required />
+              <label htmlFor="admin-password">Password</label>
               <div className="admin-password-wrap"><FaLock /><input id="admin-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></div>
               {loginError && <p className="admin-alert" role="alert">{loginError}</p>}
-              <button className="admin-primary-button" disabled={busy}>{busy ? "Signing in..." : "Sign in"}</button>
+              <button className="admin-primary-button" disabled={busy}>{busy ? "Signing in..." : "Sign in with Firebase"}</button>
             </form>
           )}
         </section>
