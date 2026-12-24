@@ -4,7 +4,7 @@ import { BsCupHot } from "react-icons/bs";
 import { FaCoffee, FaGlassWhiskey } from "react-icons/fa";
 import { IoWaterOutline } from "react-icons/io5";
 import { CiSearch } from "react-icons/ci";
-import axios from "axios";
+import api from "./api";
 import { MdLocalBar } from "react-icons/md";
 import { TbGlass, TbGlassFull } from "react-icons/tb";
 import AdminDashboard from "./AdminDashboard";
@@ -25,10 +25,14 @@ function PublicMenu() {
 
   useEffect(() => {
     let isMounted = true
-    const loadMenu = () => axios.get("/products/menu")
+    const loadMenu = () => api.get("/products/menu")
       .then(res => {
         if (isMounted) {
-          setDrinks(Array.isArray(res.data.data) ? res.data.data : [])
+          const items = Array.isArray(res.data.data) ? res.data.data : [];
+          setDrinks(items.filter((item) => item && typeof item.name === "string").map((item) => ({
+            ...item,
+            price: Number(item.price) || 0,
+          })))
           setMenuError(false)
         }
       })

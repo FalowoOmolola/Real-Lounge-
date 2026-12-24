@@ -64,7 +64,13 @@ function AdminDashboard() {
     if (!authenticated) return;
     setPageError("");
     api.get("/products/menu")
-      .then(({ data }) => setDrinks(Array.isArray(data.data) ? data.data : []))
+      .then(({ data }) => {
+        const items = Array.isArray(data.data) ? data.data : [];
+        setDrinks(items.filter((drink) => drink && typeof drink.name === "string").map((drink) => ({
+          ...drink,
+          price: Number(drink.price) || 0,
+        })));
+      })
       .catch((error) => setPageError(errorMessage(error)));
   }, [authenticated]);
 
