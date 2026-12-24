@@ -1,3 +1,26 @@
+.lounge-page {
+  background-color: #fff3e0;
+}
+
+.public-menu-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 36px;
+  padding: 16px 0;
+  border-top: 1px solid #e1e3e7;
+  color: #77736c;
+  font-size: 12px;
+}
+
+.public-menu-footer a {
+  color: #6d542c;
+  text-decoration: none;
+}
+
+.public-menu-footer a:hover { text-decoration: underline; }
+
 .App {
   text-align: center;
 }

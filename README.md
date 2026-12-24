@@ -1,70 +1,29 @@
-# Getting Started with Create React App
+# Real Obafunso Lounge
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+React menu site with a small Node.js API and a password-protected admin dashboard. Menu items are stored in `server/data/menu.json`.
 
-## Available Scripts
+## Run locally
 
-In the project directory, you can run:
+1. Copy `.env.example` to `.env` and replace the sample `ADMIN_PASSWORD` with a private password.
+2. Run `npm start`.
+3. Open the public menu at `http://localhost:3000` or the dashboard at `http://localhost:3000/admin`.
 
-### `npm start`
+The API runs at `http://localhost:4000`. Its root and `/health` routes report status. The public menu API is `GET /products/menu`.
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+## Admin dashboard
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+The dashboard supports searching, adding, editing, and deleting menu products. Writes require an admin login; menu reads remain public. Changes are saved to `server/data/menu.json` and the public menu refreshes automatically within 10 seconds or when its tab regains focus.
 
-### `npm test`
+The starter menu contains example prices. Replace them with the lounge's actual prices before publishing.
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+## API routes
 
-### `npm run build`
+- `GET /products/menu` lists products.
+- `POST /products/menu` adds a product with `name`, `price`, and optional `category` (admin login required).
+- `PUT /products/menu/:id` updates a product (admin login required).
+- `DELETE /products/menu/:id` removes a product (admin login required).
+- `GET /health` checks API status.
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+Valid category IDs: `alcoholic-beverages`, `beers`, `soft-drinks`, `bitters-spirits`, `hot-beverages`, and `other`.
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
-
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
-
-### `npm run eject`
-
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
-
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
-
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+`.env` is local configuration and is ignored by Git. The API is local to this project and is not hosted publicly.

@@ -1,28 +1,43 @@
 import { useEffect, useState } from "react";
 import "./App.css";
 import { BsCupHot } from "react-icons/bs";
-import { FaBeer, FaCocktail, FaCoffee, FaGlassMartini, FaGlassWhiskey, FaWineGlassAlt } from "react-icons/fa";
-import { BiSolidDrink } from "react-icons/bi";
+import { FaCoffee, FaGlassWhiskey } from "react-icons/fa";
 import { IoWaterOutline } from "react-icons/io5";
 import { CiSearch } from "react-icons/ci";
 import axios from "axios";
 import { MdLocalBar } from "react-icons/md";
 import { TbGlass, TbGlassFull } from "react-icons/tb";
+import AdminDashboard from "./AdminDashboard";
 
-function App() {
+function PublicMenu() {
   const [drinks, setDrinks] = useState([])
+  const [menuError, setMenuError] = useState(false)
+  const [menuLoading, setMenuLoading] = useState(true)
 
   useEffect(() => {
-    try {
-      axios.get("https://real-obafunso-api.vercel.app/products/menu")
-        .then(res => {
-          setDrinks(res.data.data)
-
-        })
-    } catch (error) {
-      console.log("error", error)
+    let isMounted = true
+    const loadMenu = () => axios.get("/products/menu")
+      .then(res => {
+        if (isMounted) {
+          setDrinks(Array.isArray(res.data.data) ? res.data.data : [])
+          setMenuError(false)
+        }
+      })
+      .catch(error => {
+        console.error("Unable to load menu", error)
+        if (isMounted) setMenuError(true)
+      })
+      .finally(() => {
+        if (isMounted) setMenuLoading(false)
+      })
+    loadMenu()
+    const refreshTimer = window.setInterval(loadMenu, 10000)
+    window.addEventListener("focus", loadMenu)
+    return () => {
+      isMounted = false
+      window.clearInterval(refreshTimer)
+      window.removeEventListener("focus", loadMenu)
     }
-
   }, [])
 
   const [selectedCategory, setSelectedCategory] = useState("all");
@@ -30,17 +45,26 @@ function App() {
 
 
   const renderDrinkList = drinks =>
-    drinks.map((drink, index) => (
+    drinks.map((drink) => (
       <li
-        key={index}
+        key={drink.id || `${drink.name}-${drink.price}`}
         className="flex justify-between border-b border-[#e1e3e7] py-2"
       >
         <span className="flex gap-2 text-lg md:text-xl font-bold font-serif items-center"><BsCupHot />{drink.name}</span>
-        <span class="text-lg md:text-xl font-bold whitespace-nowrap">₦{drink.price}</span>
+        <span className="text-lg md:text-xl font-bold whitespace-nowrap">₦{Number(drink.price).toLocaleString("en-NG")}</span>
       </li>
     ));
 
   const categorizeItem = (item) => {
+    const knownCategories = [
+      "alcoholic-beverages",
+      "beers",
+      "soft-drinks",
+      "bitters-spirits",
+      "hot-beverages",
+      "other",
+    ];
+    if (knownCategories.includes(item.category)) return item.category;
 
     const name = item.name.toLowerCase();
     // const description = item.description.toLowerCase();
@@ -188,7 +212,7 @@ function App() {
 
 
   return (
-    <div className="bg-#fff3e0 text-black min-h-screen p-0 m-0 sm:p-0">
+    <div className="lounge-page text-black min-h-screen p-0 m-0 sm:p-0">
       <div className=" mx-auto px-8 lg:px-8">
         <header className="text-center mb-6">
           <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold text-center mb-2 font-serif tracking-wide">Real Obafunso Lounge</h1>
@@ -211,6 +235,7 @@ function App() {
               <CiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
               <input
                 type="text"
+                aria-label="Search menu"
                 placeholder="Search menu..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -224,6 +249,8 @@ function App() {
               {categories.map((category) => (
                 <button
                   key={category.id}
+                  type="button"
+                  aria-pressed={selectedCategory === category.id}
                   onClick={() => {
 
                     setSelectedCategory(category.id);
@@ -248,6 +275,8 @@ function App() {
 
 
         <div>
+          {menuLoading && <p className="text-center py-8 text-gray-600" role="status">Loading menu...</p>}
+          {menuError && <p className="text-center py-8 text-red-700" role="alert">The menu is temporarily unavailable. Please try again shortly.</p>}
           {
             categories.map((category) => {
               const items = groupedItems[category.id];
@@ -267,7 +296,7 @@ function App() {
 
           }
         </div>
-        {filteredItems.length === 0 && (
+        {!menuLoading && !menuError && filteredItems.length === 0 && (
           <div className="text-center py-12 md:py-16">
             <p className="text-gray-600 text-base md:text-lg font-serif">
               No menu items found. Please try a different search.
@@ -275,9 +304,15 @@ function App() {
           </div>
         )}
 
+        <footer className="public-menu-footer"><span>Real Obafunso Lounge · Menu</span><a href="/admin">Staff admin</a></footer>
+
       </div>
     </div>
   );
+}
+
+function App() {
+  return window.location.pathname.startsWith("/admin") ? <AdminDashboard /> : <PublicMenu />;
 }
 
 export default App;
