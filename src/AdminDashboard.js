@@ -17,7 +17,6 @@ const categories = [
 
 const emptyForm = { name: "", price: "", category: "other" };
 const errorMessage = (error) => {
-  if (error.response?.data?.error) return error.response.data.error;
   if (["auth/invalid-credential", "auth/user-not-found", "auth/wrong-password"].includes(error.code)) {
     return "The Firebase admin account may not exist yet, or the password is incorrect. Create the account in Firebase Console → Authentication → Users, then try again.";
   }
@@ -192,7 +191,7 @@ function AdminDashboard() {
       </aside>
 
       <main className="admin-main">
-        <header className="admin-topbar"><div><span className="admin-status-dot" /> Menu API connected</div><button className="admin-logout-button" onClick={handleLogout}><FaSignOutAlt /> Sign out</button></header>
+        <header className="admin-topbar"><div><span className="admin-status-dot" /> Firestore connected</div><button className="admin-logout-button" onClick={handleLogout}><FaSignOutAlt /> Sign out</button></header>
         <div className="admin-content">
           <div className="admin-heading-row"><div><p className="admin-eyebrow">YOUR LOUNGE</p><h1>Menu products</h1><p className="admin-muted">Add, update, and organize the drinks shown on your public menu.</p></div><a href="/" className="admin-view-menu-link">View public menu <FaArrowLeft className="admin-arrow-up" /></a></div>
 
